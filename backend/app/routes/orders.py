@@ -1,0 +1,182 @@
+from flask import Blueprint, request, jsonify, g
+
+from app import models
+from app.auth_utils import login_required, admin_required
+from app.auth_utils import vendor_required
+from app.config import COMMISSION_RATE, DEFAULT_SHIPPING_RATE, FREE_SHIPPING_THRESHOLD
+from datetime import datetime
+
+bp = Blueprint("orders", __name__, url_prefix="/api/orders")
+
+VALID_STATUSES = ["Pending", "Shipped", "Delivered", "Cancelled"]
+TAX_RATE = 0.05
+
+
+@bp.post("")
+@login_required
+def create_order():
+    data = request.get_json(silent=True) or {}
+    items = data.get("items") or []
+    shipping_address = data.get("shipping_address")
+    phone = data.get("phone")
+    payment_method = data.get("payment_method", "cod")
+
+    if not items or not shipping_address or not phone:
+        return jsonify({"detail": "items, shipping_address and phone are required"}), 400
+
+    subtotal = 0.0
+    order_items = []
+
+    for item in items:
+        try:
+            product = models.Product.objects(id=item.get("product_id")).first()
+        except:
+            product = None
+        
+        if not product:
+            return jsonify({"detail": f"Product {item.get('product_id')} not found"}), 404
+        
+        quantity = int(item.get("quantity", 1))
+        if product.stock < quantity:
+            return jsonify({"detail": f"Insufficient stock for {product.title}"}), 400
+
+        image = product.images[0] if product.images else None
+        subtotal += product.price * quantity
+        order_items.append({
+            "product_id": str(product.id),
+            "title": product.title,
+            "image": image,
+            "price": product.price,
+            "quantity": quantity,
+            "vendor_id": str(product.vendor_id) if product.vendor_id else None,
+            "vendor_name": product.vendor_name,
+            "delivery_fee": float(product.delivery_fee or 0.0),
+        })
+        # Update product stock
+        product.stock -= quantity
+        product.save()
+
+    delivery_fee_total = sum(item.get("delivery_fee", 0) * item.get("quantity", 1) for item in order_items)
+    if subtotal >= FREE_SHIPPING_THRESHOLD:
+        shipping = 0.0
+    elif delivery_fee_total > 0:
+        shipping = round(delivery_fee_total, 2)
+    else:
+        shipping = DEFAULT_SHIPPING_RATE
+    tax = round(subtotal * TAX_RATE, 2)
+    commission = round(subtotal * COMMISSION_RATE, 2)
+    total = round(subtotal + shipping + tax, 2)
+    vendor_earning = round(subtotal - commission, 2)
+
+    order = models.Order(
+        user_id=g.current_user.id,
+        user_email=g.current_user.email,
+        status="Pending",
+        subtotal=subtotal,
+        shipping=shipping,
+        tax=tax,
+        total=total,
+        admin_commission=commission,
+        vendor_earning=vendor_earning,
+        delivery_fee_total=delivery_fee_total,
+        shipping_address=shipping_address,
+        phone=phone,
+        payment_method=payment_method,
+        items=order_items,
+    )
+    order.save()
+    return jsonify(order.to_dict())
+
+
+
+
+@bp.put("/<order_id>/tracking")
+@login_required
+def add_tracking(order_id):
+    data = request.get_json(silent=True) or {}
+    message = data.get("message")
+    vendor_id = data.get("vendor_id")
+    if not message:
+        return jsonify({"detail": "message is required"}), 400
+
+    try:
+        order = models.Order.objects(id=order_id).first()
+    except:
+        order = None
+    if not order:
+        return jsonify({"detail": "Order not found"}), 404
+
+    # only allow the vendor owning any item or admin to add tracking for that vendor
+    caller = g.current_user
+    if caller.role != "admin":
+        if not vendor_id:
+            return jsonify({"detail": "vendor_id required for non-admins"}), 400
+        # ensure caller is that vendor
+        vendor = models.Vendor.objects(email=caller.email).first()
+        if not vendor or str(vendor.id) != str(vendor_id):
+            return jsonify({"detail": "Not authorized for this vendor"}), 403
+
+    event = {"timestamp": datetime.utcnow().isoformat(), "vendor_id": vendor_id, "message": message}
+    order.tracking = (order.tracking or []) + [event]
+    order.save()
+    return jsonify(order.to_dict())
+
+
+@bp.get("/<order_id>/sellers")
+@login_required
+def order_sellers(order_id):
+    try:
+        order = models.Order.objects(id=order_id).first()
+    except:
+        order = None
+    if not order:
+        return jsonify({"detail": "Order not found"}), 404
+
+    sellers = {}
+    for it in order.items:
+        vid = it.get("vendor_id")
+        if vid and vid not in sellers:
+            v = models.Vendor.objects(id=vid).first()
+            if v:
+                sellers[vid] = {"id": str(v.id), "name": v.name, "email": v.email}
+
+    return jsonify(list(sellers.values()))
+
+
+@bp.get("/my")
+@login_required
+def my_orders():
+    orders = (
+        models.Order.objects(user_id=g.current_user.id)
+        .order_by("-created_at")
+        .all()
+    )
+    return jsonify([o.to_dict() for o in orders])
+
+
+@bp.get("")
+@admin_required
+def all_orders():
+    orders = models.Order.objects().order_by("-created_at").all()
+    return jsonify([o.to_dict() for o in orders])
+
+
+@bp.put("/<order_id>/status")
+@admin_required
+def update_order_status(order_id):
+    data = request.get_json(silent=True) or {}
+    status = data.get("status")
+    if status not in VALID_STATUSES:
+        return jsonify({"detail": "Invalid status"}), 400
+
+    try:
+        order = models.Order.objects(id=order_id).first()
+    except:
+        order = None
+    
+    if not order:
+        return jsonify({"detail": "Order not found"}), 404
+    
+    order.status = status
+    order.save()
+    return jsonify(order.to_dict())
