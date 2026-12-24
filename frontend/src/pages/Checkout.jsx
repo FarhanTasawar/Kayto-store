@@ -10,7 +10,9 @@ export default function Checkout() {
   const { items, subtotal, clearCart } = useCart()
   const { user } = useAuth()
   const navigate = useNavigate()
-  const [form, setForm] = useState({ address: '', phone: '', payment: 'cod' })
+  const easypaisaNumber = import.meta.env.VITE_EASYPAISA_NUMBER || ''
+  const easypaisaTitle = import.meta.env.VITE_EASYPAISA_ACCOUNT_TITLE || 'Kayto'
+  const [form, setForm] = useState({ address: '', phone: '', payment: 'cod', easypaisaPhone: '', easypaisaReference: '' })
   const [placing, setPlacing] = useState(false)
   const [error, setError] = useState('')
   const [placedOrder, setPlacedOrder] = useState(null)
@@ -30,6 +32,8 @@ export default function Checkout() {
         shipping_address: form.address,
         phone: form.phone,
         payment_method: form.payment,
+        payment_phone: form.payment === 'easypaisa' ? form.easypaisaPhone : undefined,
+        payment_reference: form.payment === 'easypaisa' ? form.easypaisaReference : undefined,
       })
       setPlacedOrder(res.data)
       clearCart()
@@ -131,8 +135,7 @@ export default function Checkout() {
             <div className="space-y-2.5">
               {[
                 ['cod', 'Cash on Delivery'],
-                ['card', 'Credit / Debit Card (Stripe — coming soon)'],
-                ['paypal', 'PayPal (coming soon)'],
+                ['easypaisa', 'EasyPaisa'],
               ].map(([value, label]) => (
                 <label key={value} className="flex items-center gap-3 border border-line rounded-xl px-4 py-3 cursor-pointer has-[:checked]:border-gold has-[:checked]:bg-gold/5">
                   <input
@@ -140,12 +143,36 @@ export default function Checkout() {
                     name="payment"
                     checked={form.payment === value}
                     onChange={() => setForm((f) => ({ ...f, payment: value }))}
-                    disabled={value !== 'cod'}
                     className="accent-gold"
                   />
                   <span className="text-sm">{label}</span>
                 </label>
               ))}
+              {form.payment === 'easypaisa' && (
+                <div className="mt-3 rounded-xl border border-gold/30 bg-gold/5 p-4 space-y-3">
+                  <p className="text-sm font-semibold">Send <span className="font-mono">{formatPKR(total)}</span> via EasyPaisa</p>
+                  {easypaisaNumber ? (
+                    <p className="text-sm text-ink/70">Account title: <strong>{easypaisaTitle}</strong><br />Account number: <span className="font-mono font-semibold text-ink">{easypaisaNumber}</span></p>
+                  ) : (
+                    <p className="text-sm text-red-600">EasyPaisa account number is not configured yet.</p>
+                  )}
+                  <input
+                    required
+                    inputMode="tel"
+                    value={form.easypaisaPhone}
+                    onChange={(e) => setForm((f) => ({ ...f, easypaisaPhone: e.target.value }))}
+                    className="w-full border border-line rounded-xl px-4 py-3 bg-white outline-none focus:border-gold"
+                    placeholder="Your EasyPaisa number"
+                  />
+                  <input
+                    required
+                    value={form.easypaisaReference}
+                    onChange={(e) => setForm((f) => ({ ...f, easypaisaReference: e.target.value }))}
+                    className="w-full border border-line rounded-xl px-4 py-3 bg-white outline-none focus:border-gold"
+                    placeholder="EasyPaisa transaction / reference ID"
+                  />
+                </div>
+              )}
             </div>
           </div>
 

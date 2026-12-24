@@ -186,6 +186,7 @@ export default function Navbar() {
         <div className="container-kayto flex items-center gap-7 h-11 text-[13px] font-medium overflow-x-auto">
           {[
             ['All Categories', '/catalog'],
+              ['Electronics', '/catalog?category=electronics'],
             ["Women's Accessories", '/catalog?category=women-accessories'],
             ["Men's Accessories", '/catalog?category=men-accessories'],
             ['Jewelry', '/catalog?category=jewelry'],

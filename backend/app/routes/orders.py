@@ -23,6 +23,13 @@ def create_order():
 
     if not items or not shipping_address or not phone:
         return jsonify({"detail": "items, shipping_address and phone are required"}), 400
+    if payment_method not in ("cod", "easypaisa"):
+        return jsonify({"detail": "Invalid payment method"}), 400
+    payment_reference = (data.get("payment_reference") or "").strip()
+    payment_phone = (data.get("payment_phone") or "").strip()
+    if payment_method == "easypaisa":
+        if not payment_reference or not payment_phone:
+            return jsonify({"detail": "EasyPaisa sender number and transaction ID are required"}), 400
 
     subtotal = 0.0
     order_items = []
@@ -82,6 +89,9 @@ def create_order():
         shipping_address=shipping_address,
         phone=phone,
         payment_method=payment_method,
+        payment_status="submitted" if payment_method == "easypaisa" else "pending",
+        payment_reference=payment_reference or None,
+        payment_phone=payment_phone or None,
         items=order_items,
     )
     order.save()
@@ -178,5 +188,23 @@ def update_order_status(order_id):
         return jsonify({"detail": "Order not found"}), 404
     
     order.status = status
+    order.save()
+    return jsonify(order.to_dict())
+
+
+@bp.put("/<order_id>/payment-status")
+@admin_required
+def update_payment_status(order_id):
+    data = request.get_json(silent=True) or {}
+    payment_status = data.get("payment_status")
+    if payment_status not in ("submitted", "paid", "failed", "pending"):
+        return jsonify({"detail": "Invalid payment status"}), 400
+    try:
+        order = models.Order.objects(id=order_id).first()
+    except Exception:
+        order = None
+    if not order:
+        return jsonify({"detail": "Order not found"}), 404
+    order.payment_status = payment_status
     order.save()
     return jsonify(order.to_dict())

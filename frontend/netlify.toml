@@ -10,4 +10,6 @@ status = 200
 
 [env]
 [env.production]
-  VITE_API_URL = "https://kayto-ecommerce-updated-pe874z6r4-farhantasawars-projects.vercel.app"
+  VITE_API_URL = "https://kayto-ecommerce-updated-3ipn.vercel.app"
+  VITE_EASYPAISA_ACCOUNT_TITLE = "Tasawar Hussain"
+  VITE_EASYPAISA_NUMBER = "03368426432"

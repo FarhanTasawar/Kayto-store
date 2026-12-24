@@ -19,6 +19,7 @@ import NotFound from './pages/NotFound.jsx'
 import AdminDashboard from './pages/admin/AdminDashboard.jsx'
 import AdminProducts from './pages/admin/AdminProducts.jsx'
 import AdminOrders from './pages/admin/AdminOrders.jsx'
+import AdminCategories from './pages/admin/AdminCategories.jsx'
 import VendorDashboard from './pages/vendor/VendorDashboard.jsx'
 import VendorNewProduct from './pages/vendor/VendorNewProduct.jsx'
 import VendorEditProduct from './pages/vendor/VendorEditProduct.jsx'
@@ -100,6 +101,14 @@ export default function App() {
         element={
           <RequireAdmin>
             <AdminOrders />
+          </RequireAdmin>
+        }
+      />
+      <Route
+        path="/admin/categories"
+        element={
+          <RequireAdmin>
+            <AdminCategories />
           </RequireAdmin>
         }
       />

@@ -8,6 +8,7 @@ from app.auth_utils import hash_password
 IMG = "/images/{}"
 
 CATEGORIES = [
+    {"name": "Electronics", "slug": "electronics", "image": IMG.format("hero-1.png")},
     {"name": "Women's Accessories", "slug": "women-accessories", "image": IMG.format("women-accessories-1.png")},
     {"name": "Men's Accessories", "slug": "men-accessories", "image": IMG.format("men-accessories-1.png")},
     {"name": "Kids", "slug": "kids", "image": IMG.format("kids-1.png")},
@@ -94,8 +95,11 @@ def run_seed():
             print(f"ℹ️  Categories already exist ({categories_count})")
             for c in CATEGORIES:
                 cat = models.Category.objects(slug=c["slug"]).first()
-                if cat:
-                    slug_to_cat[c["slug"]] = cat
+                if not cat:
+                    cat = models.Category(**c)
+                    cat.save()
+                    print(f"✅ Added category: {c['name']}")
+                slug_to_cat[c["slug"]] = cat
 
         # Seed products
         products_count = models.Product.objects.count()

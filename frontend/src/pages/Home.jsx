@@ -12,10 +12,13 @@ export default function Home() {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    Promise.all([api.getCategories(), api.getProducts({ featured: true })])
+    Promise.all([
+      api.getCategories(),
+      api.getProducts({ sort: 'newest', max_price: 20000 }),
+    ])
       .then(([catRes, prodRes]) => {
         setCategories(catRes.data)
-        setFeatured(prodRes.data)
+        setFeatured(prodRes.data.slice(0, 8))
       })
       .finally(() => setLoading(false))
   }, [])

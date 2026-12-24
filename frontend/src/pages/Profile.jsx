@@ -54,8 +54,8 @@ export default function Profile() {
                 </span>
               </div>
               <div className="space-y-3 mb-4">
-                {order.items.map((item) => (
-                  <div key={item.id} className="flex gap-3 text-sm">
+                {order.items.map((item, index) => (
+                  <div key={item.product_id || `${order.id}-${index}`} className="flex gap-3 text-sm">
                     <img src={item.image} alt="" className="w-14 h-14 rounded-lg object-cover flex-shrink-0" />
                     <div className="flex-1">
                       <p className="font-medium">{item.title}</p>
@@ -67,6 +67,12 @@ export default function Profile() {
               <div className="flex justify-between text-sm pt-3 border-t border-line">
                 <span className="text-ink/60">Total</span>
                 <span className="font-mono font-semibold">{formatPKR(order.total)}</span>
+              </div>
+              <div className="mt-3 text-xs text-ink/60">
+                Payment: <strong className="text-ink">{order.payment_method?.toUpperCase()}</strong>
+                {order.payment_method === 'easypaisa' && (
+                  <> · Status: <strong className="text-amber-700">{order.payment_status || 'submitted'}</strong></>
+                )}
               </div>
               <div className="mt-3 flex gap-3">
                 <button onClick={async () => {

@@ -27,6 +27,15 @@ export default function AdminOrders() {
     } catch (err) {
       alert('Error: ' + (err.response?.data?.detail || err.message))
     }
+
+    const handlePaymentStatusChange = async (orderId, newStatus) => {
+      try {
+        await api.updatePaymentStatus(orderId, newStatus)
+        setOrders(orders.map((o) => (o.id === orderId ? { ...o, payment_status: newStatus } : o)))
+      } catch (err) {
+        alert('Error: ' + (err.response?.data?.detail || err.message))
+      }
+    }
   }
 
   return (
@@ -102,8 +111,8 @@ export default function AdminOrders() {
                     <div>
                       <h4 className="font-display font-semibold text-sm mb-3">Items</h4>
                       <div className="space-y-2">
-                        {order.items.map((item) => (
-                          <div key={item.id} className="flex items-start justify-between gap-3 text-sm">
+                        {order.items.map((item, index) => (
+                          <div key={item.product_id || `${order.id}-${index}`} className="flex items-start justify-between gap-3 text-sm">
                             {item.image && <img src={item.image} alt="" className="w-10 h-10 rounded object-cover flex-shrink-0" />}
                             <div className="flex-1 min-w-0">
                               <p className="font-medium line-clamp-2">{item.title}</p>
@@ -152,6 +161,24 @@ export default function AdminOrders() {
                       <p>
                         <span className="font-semibold">Payment:</span> {order.payment_method.toUpperCase()}
                       </p>
+                      {order.payment_method === 'easypaisa' && (
+                        <>
+                          <p><span className="font-semibold">EasyPaisa number:</span> {order.payment_phone}</p>
+                          <p><span className="font-semibold">Transaction ID:</span> {order.payment_reference}</p>
+                          <div className="flex items-center gap-2 pt-2">
+                            <span className="font-semibold">Payment status:</span>
+                            {['submitted', 'paid', 'failed'].map((status) => (
+                              <button
+                                key={status}
+                                onClick={() => handlePaymentStatusChange(order.id, status)}
+                                className={`px-2 py-1 rounded-full border ${order.payment_status === status ? 'border-gold bg-gold/10' : 'border-line'}`}
+                              >
+                                {status}
+                              </button>
+                            ))}
+                          </div>
+                        </>
+                      )}
                     </div>
                   </div>
                 )}

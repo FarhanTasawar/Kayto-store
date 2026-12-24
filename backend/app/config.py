@@ -34,3 +34,5 @@ DEFAULT_SHIPPING_RATE = float(os.environ.get("DEFAULT_SHIPPING_RATE", 250.0))
 # An order is considered "delayed" for the admin dashboard if it has been
 # sitting in Pending/Shipped for longer than this many hours.
 DELAYED_ORDER_HOURS = float(os.environ.get("DELAYED_ORDER_HOURS", 48))
+EASYPAISA_ACCOUNT_TITLE = os.environ.get("EASYPAISA_ACCOUNT_TITLE", "Kayto")
+EASYPAISA_ACCOUNT_NUMBER = os.environ.get("EASYPAISA_ACCOUNT_NUMBER", "")

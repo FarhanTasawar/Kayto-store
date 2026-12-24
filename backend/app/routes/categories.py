@@ -16,12 +16,15 @@ def list_categories():
 @admin_required
 def create_category():
     data = request.get_json(silent=True) or {}
-    name, slug = data.get("name"), data.get("slug")
+    name = (data.get("name") or "").strip()
+    slug = (data.get("slug") or "").strip().lower()
     if not name or not slug:
         return jsonify({"detail": "name and slug are required"}), 400
 
     if models.Category.objects(slug=slug).first():
         return jsonify({"detail": "Category slug already exists"}), 400
+    if models.Category.objects(name__iexact=name).first():
+        return jsonify({"detail": "Category name already exists"}), 400
 
     cat = models.Category(name=name, slug=slug, image=data.get("image"))
     cat.save()

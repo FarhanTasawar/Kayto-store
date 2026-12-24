@@ -138,6 +138,9 @@ class Order(me.Document):
     shipping_address = me.StringField(null=True)
     phone = me.StringField(null=True)
     payment_method = me.StringField(default="cod")
+    payment_status = me.StringField(default="pending")  # pending, submitted, paid, failed
+    payment_reference = me.StringField(null=True)
+    payment_phone = me.StringField(null=True)
     # List of {product_id, title, image, price, quantity, vendor_id, vendor_name}
     items = me.ListField(me.DictField())
     created_at = me.DateTimeField(default=datetime.utcnow)
@@ -165,6 +168,9 @@ class Order(me.Document):
             "shipping_address": self.shipping_address,
             "phone": self.phone,
             "payment_method": self.payment_method,
+            "payment_status": self.payment_status,
+            "payment_reference": self.payment_reference,
+            "payment_phone": self.payment_phone,
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "items": self.items or [],
         }
