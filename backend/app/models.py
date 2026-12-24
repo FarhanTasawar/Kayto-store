@@ -141,6 +141,8 @@ class Order(me.Document):
     payment_status = me.StringField(default="pending")  # pending, submitted, paid, failed
     payment_reference = me.StringField(null=True)
     payment_phone = me.StringField(null=True)
+    customer_confirmed = me.BooleanField(default=False)
+    customer_confirmed_at = me.DateTimeField(null=True)
     # List of {product_id, title, image, price, quantity, vendor_id, vendor_name}
     items = me.ListField(me.DictField())
     created_at = me.DateTimeField(default=datetime.utcnow)
@@ -171,9 +173,26 @@ class Order(me.Document):
             "payment_status": self.payment_status,
             "payment_reference": self.payment_reference,
             "payment_phone": self.payment_phone,
+            "customer_confirmed": bool(self.customer_confirmed),
+            "customer_confirmed_at": self.customer_confirmed_at.isoformat() if self.customer_confirmed_at else None,
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "items": self.items or [],
         }
+
+
+class Review(me.Document):
+    order_id = me.ObjectIdField(required=True)
+    product_id = me.ObjectIdField(required=True)
+    user_id = me.ObjectIdField(required=True)
+    rating = me.IntField(min_value=1, max_value=5, required=True)
+    comment = me.StringField(null=True)
+    created_at = me.DateTimeField(default=datetime.utcnow)
+
+    meta = {
+        'collection': 'reviews',
+        'indexes': ['order_id', 'product_id', 'user_id'],
+        'strict': False
+    }
 
 
 class Message(me.Document):

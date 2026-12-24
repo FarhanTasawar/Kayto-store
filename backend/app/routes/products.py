@@ -3,7 +3,7 @@ import mongoengine as me
 
 from app import models
 from app.auth_utils import admin_required
-from app.routes.promotions import _expire_due_promotions_global
+from app.routes.promotions import _expire_due_promotions_global, _activate_due_promotions_global
 
 bp = Blueprint("products", __name__, url_prefix="/api/products")
 
@@ -11,6 +11,7 @@ bp = Blueprint("products", __name__, url_prefix="/api/products")
 @bp.get("")
 def list_products():
     _expire_due_promotions_global()
+    _activate_due_promotions_global()
     q = models.Product.objects()
 
     search = request.args.get("search")
@@ -94,9 +95,15 @@ def create_product():
 
     # vendor lookup (admin can assign vendor by slug or email)
     vendor = None
+    vendor_id = data.get("vendor_id")
     vendor_slug = data.get("vendor_slug")
     vendor_email = data.get("vendor_email")
-    if vendor_slug:
+    if vendor_id:
+        try:
+            vendor = models.Vendor.objects(id=vendor_id).first()
+        except Exception:
+            vendor = None
+    elif vendor_slug:
         vendor = models.Vendor.objects(slug=vendor_slug).first()
     elif vendor_email:
         vendor = models.Vendor.objects(email=vendor_email).first()
@@ -162,12 +169,18 @@ def update_product(product_id):
         product.category_id = category.id
         product.category_name = category.name
 
-    if "vendor_slug" in data or "vendor_email" in data or "vendor_name" in data:
+    if "vendor_id" in data or "vendor_slug" in data or "vendor_email" in data or "vendor_name" in data:
+        vid = data.get("vendor_id")
         vslug = data.get("vendor_slug")
         vemail = data.get("vendor_email")
         vname = data.get("vendor_name")
         v = None
-        if vslug:
+        if vid:
+            try:
+                v = models.Vendor.objects(id=vid).first()
+            except Exception:
+                v = None
+        elif vslug:
             v = models.Vendor.objects(slug=vslug).first()
         elif vemail:
             v = models.Vendor.objects(email=vemail).first()

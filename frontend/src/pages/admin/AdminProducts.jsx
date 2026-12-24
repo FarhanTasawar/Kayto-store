@@ -8,6 +8,7 @@ import { formatPKR } from '../../utils/format.js'
 export default function AdminProducts() {
   const [products, setProducts] = useState([])
   const [categories, setCategories] = useState([])
+  const [vendors, setVendors] = useState([])
   const [loading, setLoading] = useState(true)
   const [showModal, setShowModal] = useState(false)
   const [editId, setEditId] = useState(null)
@@ -19,6 +20,7 @@ export default function AdminProducts() {
     stock: '',
     delivery_fee: '',
     category_id: '',
+    vendor_id: '',
     images: [],
     specs: {},
     is_featured: false,
@@ -31,9 +33,14 @@ export default function AdminProducts() {
   const loadData = async () => {
     setLoading(true)
     try {
-      const [prodsRes, catsRes] = await Promise.all([api.getProducts({}), api.getCategories()])
+      const [prodsRes, catsRes, vendorsRes] = await Promise.all([
+        api.getProducts({}),
+        api.getCategories(),
+        api.getVendors(),
+      ])
       setProducts(prodsRes.data)
       setCategories(catsRes.data)
+      setVendors(vendorsRes.data)
     } finally {
       setLoading(false)
     }
@@ -50,13 +57,14 @@ export default function AdminProducts() {
         stock: product.stock,
         delivery_fee: product.delivery_fee || '',
         category_id: product.category_id,
+        vendor_id: product.vendor_id || '',
         images: product.images || [],
         specs: product.specs || {},
         is_featured: product.is_featured,
       })
     } else {
       setEditId(null)
-      setForm({ title: '', description: '', price: '', old_price: '', stock: '', delivery_fee: '', category_id: '', images: [], specs: {}, is_featured: false })
+      setForm({ title: '', description: '', price: '', old_price: '', stock: '', delivery_fee: '', category_id: '', vendor_id: '', images: [], specs: {}, is_featured: false })
     }
     setShowModal(true)
   }
@@ -80,6 +88,7 @@ export default function AdminProducts() {
         stock: Number(form.stock),
         delivery_fee: Number(form.delivery_fee) || 0,
         category_id: form.category_id || null,
+        vendor_id: form.vendor_id || null,
         images: form.images,
         specs: form.specs,
         is_featured: form.is_featured,
@@ -265,6 +274,20 @@ export default function AdminProducts() {
                       <option key={c.id} value={c.id}>
                         {c.name}
                       </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="text-sm font-medium block mb-1.5">Seller</label>
+                  <select
+                    name="vendor_id"
+                    value={form.vendor_id}
+                    onChange={handleChange}
+                    className="w-full border border-line rounded-xl px-4 py-2.5 text-sm outline-none focus:border-gold bg-white"
+                  >
+                    <option value="">Unassigned / Store product</option>
+                    {vendors.map((vendor) => (
+                      <option key={vendor.id} value={vendor.id}>{vendor.name}</option>
                     ))}
                   </select>
                 </div>

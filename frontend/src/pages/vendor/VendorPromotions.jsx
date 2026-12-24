@@ -208,7 +208,9 @@ export default function VendorPromotions() {
                   // The discount is applied to the product the moment the
                   // promotion is created, so it's "live" until it's deleted
                   // or its end date passes.
-                  const isLive = promo.active && new Date(promo.end_date) >= now
+                  const isLive = promo.active &&
+                    new Date(promo.start_date) <= now &&
+                    new Date(promo.end_date) >= now
                   return (
                     <div key={promo.id} className="bg-white rounded-2xl shadow-card p-5 flex items-start justify-between gap-3">
                       <div>

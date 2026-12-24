@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { ArrowRight, Phone, Mail, MessageCircle, Truck, ShieldCheck, RotateCcw } from 'lucide-react'
+import { ArrowRight, Phone, Mail, MessageCircle, Truck, ShieldCheck, RotateCcw, X } from 'lucide-react'
 import * as api from '../services/api'
 import ProductCard from '../components/ProductCard.jsx'
 import DealCountdown from '../components/DealCountdown.jsx'
@@ -10,21 +10,67 @@ export default function Home() {
   const [categories, setCategories] = useState([])
   const [featured, setFeatured] = useState([])
   const [loading, setLoading] = useState(true)
+  const [promotionPopup, setPromotionPopup] = useState(null)
 
   useEffect(() => {
     Promise.all([
       api.getCategories(),
       api.getProducts({ sort: 'newest', max_price: 20000 }),
+      api.getActivePromotions(),
     ])
-      .then(([catRes, prodRes]) => {
+      .then(([catRes, prodRes, promoRes]) => {
         setCategories(catRes.data)
         setFeatured(prodRes.data.slice(0, 8))
+        const live = (promoRes.data || []).find((promo) =>
+          promo.active &&
+          new Date(promo.start_date) <= new Date() &&
+          new Date(promo.end_date) >= new Date()
+        )
+        if (live) {
+          if (sessionStorage.getItem(`promo_seen_${live.id}`) !== '1') {
+            setPromotionPopup(live)
+          }
+        }
       })
       .finally(() => setLoading(false))
   }, [])
 
+  const dismissPromotion = () => {
+    if (promotionPopup) sessionStorage.setItem(`promo_seen_${promotionPopup.id}`, '1')
+    setPromotionPopup(null)
+  }
+
   return (
     <div>
+      {promotionPopup && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-ink/60">
+          <div className="relative w-full max-w-md rounded-3xl bg-white p-7 text-center shadow-2xl">
+            <button
+              type="button"
+              onClick={dismissPromotion}
+              className="absolute right-4 top-4 p-2 rounded-full hover:bg-cream"
+              aria-label="Close promotion"
+            >
+              <X size={18} />
+            </button>
+            <p className="eyebrow text-gold-dark mb-2">Limited Time Offer</p>
+            <h2 className="font-display text-3xl font-semibold mb-3">{promotionPopup.title}</h2>
+            <p className="text-4xl font-mono font-bold text-gold-dark mb-3">
+              {promotionPopup.discount_percent}% OFF
+            </p>
+            <p className="text-sm text-ink/60 mb-6">
+              {promotionPopup.product_ids?.length || 0} selected product(s) are now on sale.
+            </p>
+            <Link
+              to={`/catalog`}
+              onClick={dismissPromotion}
+              className="btn-gold inline-flex"
+            >
+              Shop the Sale <ArrowRight size={16} />
+            </Link>
+          </div>
+        </div>
+      )}
       {/* HERO */}
       <section className="relative bg-ink text-cream overflow-hidden">
         <div className="absolute inset-0">

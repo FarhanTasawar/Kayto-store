@@ -27,14 +27,14 @@ export default function AdminOrders() {
     } catch (err) {
       alert('Error: ' + (err.response?.data?.detail || err.message))
     }
+  }
 
-    const handlePaymentStatusChange = async (orderId, newStatus) => {
-      try {
-        await api.updatePaymentStatus(orderId, newStatus)
-        setOrders(orders.map((o) => (o.id === orderId ? { ...o, payment_status: newStatus } : o)))
-      } catch (err) {
-        alert('Error: ' + (err.response?.data?.detail || err.message))
-      }
+  const handlePaymentStatusChange = async (orderId, newStatus) => {
+    try {
+      await api.updatePaymentStatus(orderId, newStatus)
+      setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, payment_status: newStatus } : o)))
+    } catch (err) {
+      alert('Error: ' + (err.response?.data?.detail || err.message))
     }
   }
 

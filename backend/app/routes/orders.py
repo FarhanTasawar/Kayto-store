@@ -3,7 +3,7 @@ from flask import Blueprint, request, jsonify, g
 from app import models
 from app.auth_utils import login_required, admin_required
 from app.auth_utils import vendor_required
-from app.config import COMMISSION_RATE, DEFAULT_SHIPPING_RATE, FREE_SHIPPING_THRESHOLD
+from app.config import COMMISSION_RATE, DEFAULT_SHIPPING_RATE, FREE_SHIPPING_THRESHOLD, EASYPAISA_ACCOUNT_NUMBER
 from datetime import datetime
 
 bp = Blueprint("orders", __name__, url_prefix="/api/orders")
@@ -30,6 +30,8 @@ def create_order():
     if payment_method == "easypaisa":
         if not payment_reference or not payment_phone:
             return jsonify({"detail": "EasyPaisa sender number and transaction ID are required"}), 400
+        if not EASYPAISA_ACCOUNT_NUMBER:
+            return jsonify({"detail": "EasyPaisa payments are not configured yet"}), 400
 
     subtotal = 0.0
     order_items = []
@@ -145,6 +147,12 @@ def order_sellers(order_id):
     sellers = {}
     for it in order.items:
         vid = it.get("vendor_id")
+        if not vid:
+            try:
+                product = models.Product.objects(id=it.get("product_id")).first()
+            except Exception:
+                product = None
+            vid = str(product.vendor_id) if product and product.vendor_id else None
         if vid and vid not in sellers:
             v = models.Vendor.objects(id=vid).first()
             if v:
@@ -208,3 +216,84 @@ def update_payment_status(order_id):
     order.payment_status = payment_status
     order.save()
     return jsonify(order.to_dict())
+
+
+@bp.put("/<order_id>/confirm-received")
+@login_required
+def confirm_order_received(order_id):
+    try:
+        order = models.Order.objects(id=order_id).first()
+    except Exception:
+        order = None
+    if not order:
+        return jsonify({"detail": "Order not found"}), 404
+    if str(order.user_id) != str(g.current_user.id):
+        return jsonify({"detail": "Not authorized to confirm this order"}), 403
+    if order.status != "Delivered":
+        return jsonify({"detail": "The order must be delivered before you confirm it"}), 400
+
+    order.customer_confirmed = True
+    order.customer_confirmed_at = datetime.utcnow()
+    order.save()
+    return jsonify(order.to_dict())
+
+
+@bp.post("/<order_id>/reviews")
+@login_required
+def add_order_reviews(order_id):
+    try:
+        order = models.Order.objects(id=order_id).first()
+    except Exception:
+        order = None
+    if not order:
+        return jsonify({"detail": "Order not found"}), 404
+    if str(order.user_id) != str(g.current_user.id):
+        return jsonify({"detail": "Not authorized to review this order"}), 403
+    if not order.customer_confirmed:
+        return jsonify({"detail": "Confirm that you received the order before reviewing"}), 400
+
+    data = request.get_json(silent=True) or {}
+    reviews = data.get("reviews")
+    if not isinstance(reviews, list) or not reviews:
+        return jsonify({"detail": "At least one product review is required"}), 400
+
+    allowed_product_ids = {it.get("product_id") for it in (order.items or [])}
+    for review_data in reviews:
+        product_id = str(review_data.get("product_id") or "")
+        if product_id not in allowed_product_ids:
+            return jsonify({"detail": "Review a product that belongs to this order"}), 400
+        try:
+            rating = int(review_data.get("rating"))
+        except (TypeError, ValueError):
+            return jsonify({"detail": "Rating must be between 1 and 5"}), 400
+        if not 1 <= rating <= 5:
+            return jsonify({"detail": "Rating must be between 1 and 5"}), 400
+
+        try:
+            product = models.Product.objects(id=product_id).first()
+        except Exception:
+            product = None
+        if not product:
+            continue
+
+        existing = models.Review.objects(order_id=order.id, product_id=product.id, user_id=g.current_user.id).first()
+        if existing:
+            existing.rating = rating
+            existing.comment = (review_data.get("comment") or "").strip() or None
+            existing.save()
+        else:
+            models.Review(
+                order_id=order.id,
+                product_id=product.id,
+                user_id=g.current_user.id,
+                rating=rating,
+                comment=(review_data.get("comment") or "").strip() or None,
+            ).save()
+
+        product_reviews = models.Review.objects(product_id=product.id)
+        ratings = [r.rating for r in product_reviews]
+        product.reviews_count = len(ratings)
+        product.rating = round(sum(ratings) / len(ratings), 1) if ratings else 0
+        product.save()
+
+    return jsonify(order.to_dict()), 201

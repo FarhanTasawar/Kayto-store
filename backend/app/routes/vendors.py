@@ -178,6 +178,16 @@ def my_orders():
     for o in orders:
         my_items = [it for it in (o.items or []) if it.get("vendor_id") == vid]
         if not my_items:
+            # Backward compatibility for older orders whose item did not embed vendor_id.
+            my_items = []
+            for it in (o.items or []):
+                try:
+                    product = models.Product.objects(id=it.get("product_id")).first()
+                except Exception:
+                    product = None
+                if product and str(product.vendor_id) == vid:
+                    my_items.append({**it, "vendor_id": vid})
+        if not my_items:
             continue
         d = o.to_dict()
         d["items"] = my_items
@@ -203,7 +213,17 @@ def mark_order_delivered(order_id):
         return jsonify({"detail": "Order not found"}), 404
 
     vid = str(vendor.id)
-    if not any(it.get("vendor_id") == vid for it in (order.items or [])):
+    belongs_to_vendor = any(it.get("vendor_id") == vid for it in (order.items or []))
+    if not belongs_to_vendor:
+        for it in (order.items or []):
+            try:
+                product = models.Product.objects(id=it.get("product_id")).first()
+            except Exception:
+                product = None
+            if product and str(product.vendor_id) == vid:
+                belongs_to_vendor = True
+                break
+    if not belongs_to_vendor:
         return jsonify({"detail": "You do not have an item in this order"}), 403
 
     order.status = "Delivered"
@@ -318,18 +338,16 @@ def create_my_promotion():
         active=True,
     )
 
-    # Apply the sale price immediately (this simple deployment has no
-    # background scheduler, so "starts in the future" promotions still
-    # activate on creation -- sellers create these to launch a sale now).
-    # The pre-discount price is remembered per product so it can be
-    # restored exactly when the promotion is deleted or expires.
+    # Apply the sale price immediately only when the promotion starts now.
+    # Future promotions remain scheduled and do not change prices early.
     original_prices = {}
-    for product in owned:
-        original_prices[str(product.id)] = product.price
-        discounted = round(product.price * (1 - discount_percent / 100), 2)
-        product.old_price = product.price
-        product.price = discounted
-        product.save()
+    if start_date <= datetime.utcnow():
+        for product in owned:
+            original_prices[str(product.id)] = product.price
+            discounted = round(product.price * (1 - discount_percent / 100), 2)
+            product.old_price = product.price
+            product.price = discounted
+            product.save()
     promo.original_prices = original_prices
 
     promo.save()

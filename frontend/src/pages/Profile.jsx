@@ -16,6 +16,9 @@ export default function Profile() {
   const { user } = useAuth()
   const [orders, setOrders] = useState([])
   const [loading, setLoading] = useState(true)
+  const [busyId, setBusyId] = useState(null)
+  const [reviewOpen, setReviewOpen] = useState(null)
+  const [reviewDraft, setReviewDraft] = useState({})
 
   useEffect(() => {
     api
@@ -23,6 +26,37 @@ export default function Profile() {
       .then((res) => setOrders(res.data))
       .finally(() => setLoading(false))
   }, [])
+
+  const confirmReceived = async (orderId) => {
+    setBusyId(orderId)
+    try {
+      const res = await api.confirmOrderReceived(orderId)
+      setOrders((prev) => prev.map((order) => (order.id === orderId ? res.data : order)))
+      setReviewOpen(orderId)
+    } catch (err) {
+      alert(err.response?.data?.detail || 'Could not confirm delivery')
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  const submitReviews = async (order) => {
+    const reviews = order.items.map((item) => ({
+      product_id: item.product_id,
+      rating: Number(reviewDraft[`${order.id}-${item.product_id}`]?.rating || 5),
+      comment: reviewDraft[`${order.id}-${item.product_id}`]?.comment || '',
+    }))
+    setBusyId(order.id)
+    try {
+      await api.submitOrderReviews(order.id, reviews)
+      setReviewOpen(null)
+      alert('Thank you! Your review has been submitted.')
+    } catch (err) {
+      alert(err.response?.data?.detail || 'Could not submit review')
+    } finally {
+      setBusyId(null)
+    }
+  }
 
   return (
     <div className="container-kayto py-10">
@@ -96,7 +130,64 @@ export default function Profile() {
                     alert('Failed to fetch sellers')
                   }
                 }} className="btn-outline">Contact Sellers</button>
+                {order.status === 'Delivered' && !order.customer_confirmed && (
+                  <button
+                    onClick={() => confirmReceived(order.id)}
+                    disabled={busyId === order.id}
+                    className="btn-gold"
+                  >
+                    {busyId === order.id ? 'Confirming...' : 'Confirm Received'}
+                  </button>
+                )}
+                {order.customer_confirmed && (
+                  <button
+                    onClick={() => setReviewOpen(reviewOpen === order.id ? null : order.id)}
+                    className="btn-outline"
+                  >
+                    {reviewOpen === order.id ? 'Close Review' : 'Review Products'}
+                  </button>
+                )}
               </div>
+              {reviewOpen === order.id && (
+                <div className="mt-4 border-t border-line pt-4 space-y-4">
+                  {order.items.map((item) => {
+                    const key = `${order.id}-${item.product_id}`
+                    const draft = reviewDraft[key] || { rating: 5, comment: '' }
+                    return (
+                      <div key={item.product_id} className="rounded-xl bg-cream/60 p-4">
+                        <p className="font-medium mb-2">{item.title}</p>
+                        <div className="flex gap-2 mb-3">
+                          {[1, 2, 3, 4, 5].map((rating) => (
+                            <button
+                              key={rating}
+                              type="button"
+                              onClick={() => setReviewDraft((prev) => ({ ...prev, [key]: { ...draft, rating } }))}
+                              className={`text-xl ${rating <= draft.rating ? 'text-gold-dark' : 'text-ink/20'}`}
+                              aria-label={`${rating} stars`}
+                            >
+                              ★
+                            </button>
+                          ))}
+                        </div>
+                        <textarea
+                          rows={2}
+                          value={draft.comment}
+                          onChange={(e) => setReviewDraft((prev) => ({ ...prev, [key]: { ...draft, comment: e.target.value } }))}
+                          className="w-full border border-line rounded-xl px-3 py-2 text-sm bg-white"
+                          placeholder="Write a review (optional)"
+                        />
+                      </div>
+                    )
+                  })}
+                  <button
+                    onClick={() => submitReviews(order)}
+                    disabled={busyId === order.id}
+                    className="btn-gold"
+                  >
+                    {busyId === order.id ? 'Submitting...' : 'Submit Reviews'}
+                  </button>
+                </div>
+              )}
             </div>
           ))}
         </div>
