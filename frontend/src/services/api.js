@@ -35,6 +35,8 @@ api.interceptors.response.use(
 export const signup = (data) => api.post('/api/auth/signup', data)
 export const login = (data) => api.post('/api/auth/login', data)
 export const getMe = () => api.get('/api/auth/me')
+export const forgotPassword = (email) => api.post('/api/auth/forgot-password', { email })
+export const resetPassword = (data) => api.post('/api/auth/reset-password', data)
 
 // ---------- Categories ----------
 export const getCategories = () => api.get('/api/categories')

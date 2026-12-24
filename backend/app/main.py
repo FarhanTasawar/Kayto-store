@@ -1,3 +1,4 @@
+import os
 from flask import Flask, jsonify
 from flask_cors import CORS
 
@@ -17,7 +18,8 @@ from app.config import STORE_NAME, STORE_PHONE, STORE_EMAIL
 
 def create_app():
     app = Flask(__name__)
-    CORS(app, resources={r"/api/*": {"origins": "*"}})  # tighten to your Netlify domain in production
+    allowed_origins = os.environ.get("CORS_ORIGINS", "*")
+    CORS(app, resources={r"/api/*": {"origins": [origin.strip() for origin in allowed_origins.split(",")]}})
 
     init_db_session(app)
 

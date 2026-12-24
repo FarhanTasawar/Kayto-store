@@ -42,8 +42,8 @@ export function AuthProvider({ children }) {
     return res.data.user
   }
 
-  const doSignup = async (name, email, password, role) => {
-    const res = await api.signup({ name, email, password, role })
+  const doSignup = async (name, email, password, role, confirmPassword) => {
+    const res = await api.signup({ name, email, password, confirm_password: confirmPassword, role })
     persistSession(res.data)
     return res.data.user
   }

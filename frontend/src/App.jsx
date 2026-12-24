@@ -12,6 +12,7 @@ import Login from './pages/Login.jsx'
 import Signup from './pages/Signup.jsx'
 import Profile from './pages/Profile.jsx'
 import Verify from './pages/Verify.jsx'
+import ForgotPassword from './pages/ForgotPassword.jsx'
 import Messages from './pages/Messages.jsx'
 import NotFound from './pages/NotFound.jsx'
 
@@ -65,6 +66,7 @@ export default function App() {
       />
 
       <Route path="/verify" element={<StoreLayout><Verify /></StoreLayout>} />
+      <Route path="/forgot-password" element={<StoreLayout><ForgotPassword /></StoreLayout>} />
 
       <Route
         path="/messages"

@@ -10,6 +10,10 @@ class User(me.Document):
     is_verified = me.BooleanField(default=False)
     verification_code = me.StringField(null=True)
     verification_expires = me.DateTimeField(null=True)
+    reset_code = me.StringField(null=True)
+    reset_expires = me.DateTimeField(null=True)
+    login_attempts = me.IntField(default=0)
+    locked_until = me.DateTimeField(null=True)
     created_at = me.DateTimeField(default=datetime.utcnow)
 
     meta = {

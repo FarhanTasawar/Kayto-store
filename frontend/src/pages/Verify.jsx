@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import * as api from '../services/api'
+import { useAuth } from '../context/AuthContext.jsx'
 
 export default function Verify() {
   const [email, setEmail] = useState('')
   const [code, setCode] = useState('')
   const [message, setMessage] = useState('')
   const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const { logout } = useAuth()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
 
@@ -19,6 +22,11 @@ export default function Verify() {
 
   const send = async () => {
     setMessage('')
+    setError('')
+    if (!email) {
+      setError('Please enter your email address.')
+      return
+    }
     try {
       const res = await api.sendVerification(email)
       setMessage(res.data.code ? `Code: ${res.data.code}` : 'Code sent to email')
@@ -28,13 +36,18 @@ export default function Verify() {
   }
 
   const verify = async () => {
+    setError('')
+    if (!email || code.length !== 4) {
+      setError('Enter your email and the 4-digit code.')
+      return
+    }
     setLoading(true)
     try {
-      const res = await api.verifyCode(email, code)
-      alert('Verified')
+      await api.verifyCode(email, code)
+      logout()
       navigate('/login')
     } catch (err) {
-      alert(err.response?.data?.detail || 'Verification failed')
+      setError(err.response?.data?.detail || 'Verification failed')
     } finally {
       setLoading(false)
     }
@@ -46,7 +59,7 @@ export default function Verify() {
       <div className="space-y-4">
         <div>
           <label className="text-sm block mb-1">Email</label>
-          <input value={email} onChange={(e) => setEmail(e.target.value)} className="w-full border border-line rounded-xl px-4 py-3" />
+          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full border border-line rounded-xl px-4 py-3" />
         </div>
         <div>
           <button onClick={send} className="btn-outline">Send verification code</button>
@@ -54,8 +67,9 @@ export default function Verify() {
         </div>
         <div>
           <label className="text-sm block mb-1">Code</label>
-          <input value={code} onChange={(e) => setCode(e.target.value)} className="w-full border border-line rounded-xl px-4 py-3" />
+          <input inputMode="numeric" maxLength={4} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} className="w-full border border-line rounded-xl px-4 py-3" />
         </div>
+        {error && <p className="text-sm text-red-500">{error}</p>}
         <div>
           <button onClick={verify} disabled={loading} className="btn-gold">{loading ? 'Verifying...' : 'Verify'}</button>
         </div>
