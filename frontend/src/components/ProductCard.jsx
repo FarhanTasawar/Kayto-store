@@ -8,7 +8,7 @@ import { useCart } from '../context/CartContext.jsx'
 export default function ProductCard({ product }) {
   const { addToCart } = useCart()
   const discount = discountPercent(product.price, product.old_price)
-  const image = product.images?.[0]
+  const image = product.images?.find((src) => typeof src === 'string' && src.trim()) || '/images/hero-1.png'
 
   return (
     <motion.div

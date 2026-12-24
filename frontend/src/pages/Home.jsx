@@ -13,14 +13,26 @@ export default function Home() {
   const [promotionPopup, setPromotionPopup] = useState(null)
 
   useEffect(() => {
-    Promise.all([
+    Promise.allSettled([
       api.getCategories(),
-      api.getProducts({ sort: 'newest', max_price: 20000 }),
+      api.getProducts({ featured: true }),
       api.getActivePromotions(),
     ])
-      .then(([catRes, prodRes, promoRes]) => {
-        setCategories(catRes.data)
-        setFeatured(prodRes.data.slice(0, 8))
+      .then(([catResult, featuredResult, promoResult]) => {
+        if (catResult.status === 'fulfilled') setCategories(catResult.value.data)
+
+        if (featuredResult.status === 'fulfilled') {
+          setFeatured(featuredResult.value.data.slice(0, 8))
+        }
+
+        if (featuredResult.status === 'fulfilled' && featuredResult.value.data.length === 0) {
+          api.getProducts({ sort: 'newest' })
+            .then((fallback) => setFeatured(fallback.data.slice(0, 8)))
+            .catch(() => setFeatured([]))
+        }
+
+        if (promoResult.status !== 'fulfilled') return
+        const promoRes = promoResult.value
         const live = (promoRes.data || []).find((promo) =>
           promo.active &&
           new Date(promo.start_date) <= new Date() &&

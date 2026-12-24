@@ -59,6 +59,8 @@ def list_products():
 
 @bp.get("/<product_id>")
 def get_product(product_id):
+    _expire_due_promotions_global()
+    _activate_due_promotions_global()
     try:
         product = models.Product.objects(id=product_id).first()
     except:
